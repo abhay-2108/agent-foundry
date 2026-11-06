@@ -94,7 +94,7 @@ Progressive-disclosure runbooks with step-by-step procedures, anti-pattern check
 | **AI Security & Safety** | 3 | Vulnerability scanner, prompt injection red-teamer, guardrails enforcer | [`skills/ai-security-safety/`](./skills/ai-security-safety/) |
 | **RAG & Knowledge Graphs** | 5 | **Graphify**, Agentic RAG (Self-RAG/CRAG), GraphRAG, MCP integrator | [`skills/rag-and-knowledge/`](./skills/rag-and-knowledge/) |
 | **LLM Engineering & Evals** | 3 | Prompt architect, LLM evals engineer, vendor-neutral observability | [`skills/llm-engineering/`](./skills/llm-engineering/) |
-| **Writing & Knowledge Capture** | 5 | **Humanizer (zero-AI)**, workspace researcher, knowledge capture | [`skills/writing-and-research/`](./skills/writing-and-research/) |
+| **Writing & Knowledge Capture** | 5 | **Unslop (AI de-slopping)**, workspace researcher, knowledge capture | [`skills/writing-and-research/`](./skills/writing-and-research/) |
 | **Data Engineering** | 3 | ELT pipelines (dbt/Airflow), vector database architect, event streaming | [`skills/database-and-data-engineering/`](./skills/database-and-data-engineering/) |
 | **AI Product & UX** | 2 | Agentic UI streaming patterns, Amazon-style 6-page executive memos | [`skills/ai-product-and-ux/`](./skills/ai-product-and-ux/) |
 
@@ -136,8 +136,8 @@ Eliminates context amnesia across agent resets without cloud dependencies ([`mem
 # 3. Plan a high-complexity feature with risk scoring
 /plan "Implement Redis semantic caching for FastMCP tool calls"
 
-# 4. Humanize AI-generated text and comments
-/humanizer "Review comments in auth_module.py"
+# 4. De-slop and remove AI writing patterns
+/unslop "Review draft article in docs/announcement.md"
 ```
 
 ---

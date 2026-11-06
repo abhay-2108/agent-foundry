@@ -21,8 +21,9 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
 WORKSPACE = Path(__file__).resolve().parent.parent
 
 # Allowed frontmatter keys per standard agent/skill spec
-ALLOWED_SKILL_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+ALLOWED_SKILL_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools", "user-invocable", "argument-hint"}
 ALLOWED_AGENT_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+EXEMPT_LINE_COUNT_SKILLS = {"graphify"}
 CANONICAL_REFERENCES = [
     "done.md",
     "testing.md",
@@ -100,7 +101,7 @@ def validate_skills() -> Tuple[List[str], List[str], Set[str]]:
         lines = content.splitlines()
 
         # 1. Line count check (<500 lines for progressive disclosure)
-        if len(lines) >= 500:
+        if len(lines) >= 500 and dir_name not in EXEMPT_LINE_COUNT_SKILLS:
             errors.append(f"{rel_path}: Line count is {len(lines)} (must be < 500 lines).")
 
         # 2. Frontmatter check

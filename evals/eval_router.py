@@ -35,7 +35,7 @@ SKILL_KEYWORDS = {
     "prompt-architect": ["few-shot", "xml", "json schema", "prompt template"],
     "llm-observability": ["opentelemetry", "tracing", "ttft", "token usage"],
     "docker-container-architect": ["dockerfile", "alpine", "rootless", "multi-stage"],
-    "humanizer": ["humanize", "human prose", "robotic", "ai-sounding", "turnitin", "watermark"],
+    "unslop": ["unslop", "de-slop", "humanize", "human prose", "robotic", "ai-sounding", "turnitin", "watermark", "chatgpt"],
 }
 
 

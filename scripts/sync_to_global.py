@@ -211,17 +211,17 @@ You can embody or consult any of the 10 specialist personas on demand. When the 
 
 ---
 
-## 2. Forty-One Globally Available Skills across 9 Domains
-All 41 skills are indexed globally under `~/.gemini/config/skills/`. Antigravity's progressive disclosure dynamically injects their runbooks when relevant:
+## 2. Forty-Two Globally Available Skills across 9 Domains
+All 42 skills are indexed globally under `~/.gemini/config/skills/`. Antigravity's progressive disclosure dynamically injects their runbooks when relevant:
 - **Orchestration (7)**: `using-agent-skills`, `multi-agent-orchestrator`, `plan-and-execute`, `human-in-the-loop-governor`, `session-handoff`, `agent-trajectory-evaluator`, `get-shit-done`
 - **Software Engineering & Quality (6)**: `code-reviewer`, `bug-hunter`, `backend-architecture`, `frontend-design`, `docker-container-architect`, `git-plumbing-and-automation`
 - **Data Analysis & Modeling (4)**: `advanced-data-analyst`, `ml-feature-and-model-lab`, `eda-and-data-cleaning`, `model-explainability-shap`
 - **Database & Data Engineering (3)**: `data-pipeline-etl`, `vector-database-architect`, `streaming-and-event-driven`
 - **LLM Engineering & Evals (4)**: `llm-council`, `llm-evals-engineer`, `llm-observability`, `prompt-architect`
-- **RAG & Knowledge (3)**: `agentic-rag-engineer`, `graph-rag-builder`, `mcp-tool-integrator`
+- **RAG & Knowledge (4)**: `agentic-rag-engineer`, `graph-rag-builder`, `mcp-tool-integrator`, `graphify`
 - **AI Security & Safety (3)**: `security-vulnerability-scanner`, `prompt-injection-red-teamer`, `guardrails-enforcer`
 - **AI Product & UX (2)**: `agentic-ui-patterns`, `executive-memo-architect`
-- **Writing & Research (5)**: `workspace-researcher`, `knowledge-capture`, `brainstorming`, `office-doc-engine`, `humanizer`
+- **Writing & Research (5)**: `workspace-researcher`, `knowledge-capture`, `brainstorming`, `office-doc-engine`, `unslop`
 - **Foundational Specialists**: `skill-creator`, `agent-memory-architect`, `statistical-hypothesis-tester`, `feature-engineering-pipeline`
 
 ---
@@ -403,7 +403,7 @@ def sync_opencode_commands():
         "graph-rag-builder": ("graphrag", "Construct knowledge graphs and multi-hop relational entity retrieval"),
         "guardrails-enforcer": ("guardrails", "Runtime AI guardrails, PII redaction, and prompt boundary filtering"),
         "human-in-the-loop-governor": ("hitl", "Human-in-the-loop approval gates for destructive operations"),
-        "humanize-ai-text": ("humanize", "Edit AI-generated text to eliminate tropes and restore authentic human voice"),
+        "unslop-alias": ("humanize", "De-slop prose and remove AI writing patterns using unslop"),
         "knowledge-capture": ("capture", "Extract structured decisions and action items from transcripts and notes"),
         "llm-council": ("council", "5-member AI advisor peer review and consensus verdict"),
         "llm-evals-engineer": ("evals", "Automated LLM-as-a-judge rubrics and quantitative eval suites"),
@@ -424,7 +424,8 @@ def sync_opencode_commands():
         "vector-database-architect": ("vectordb", "Tune HNSW/IVFFlat indexes, SQ8/PQ vector quantization, and sizing"),
         "workspace-researcher": ("research", "Multi-source web and codebase intelligence gathering"),
         "get-shit-done": ("gsd", "Structured 3-tier work breakdown into milestones and vertical slices"),
-        "humanizer": ("humanize", "Programmatic, zero-AI document and code humanizer defeating Turnitin, similarity, and AI detection"),
+        "unslop": ("unslop", "Remove AI writing patterns, de-slop prose, audit AI tells, and restore human voice"),
+        "graphify": ("graphify", "Build or query codebase knowledge graph, dependencies, and architecture"),
         "using-agent-skills": ("using-skills", "Central lifecycle decision tree, 6 operating rules, and skill router")
     }
     
@@ -441,10 +442,11 @@ def sync_opencode_commands():
     count = 0
     for skill_name, (cmd_name, desc) in skill_command_map.items():
         cmd_file = OPENCODE_COMMANDS / f"{cmd_name}.md"
+        target_skill = "unslop" if skill_name == "unslop-alias" else skill_name
         content = f"""---
 description: {desc}
 ---
-Use the {skill_name} skill to: $ARGUMENTS
+Use the {target_skill} skill to: $ARGUMENTS
 """
         cmd_file.write_text(content, encoding="utf-8")
         count += 1

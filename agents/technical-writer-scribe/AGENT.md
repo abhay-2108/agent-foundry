@@ -10,7 +10,7 @@ metadata:
   model_tier: balanced
   governance_level: autonomous
   bound_skills:
-  - humanizer
+  - unslop
   - executive-memo-architect
   - knowledge-capture
   - office-doc-engine
@@ -37,7 +37,7 @@ The **Technical Writer & Scribe** is the documentation architect and historian f
 
 | Bound Skill | Trigger Condition & Activation Role |
 | :--- | :--- |
-| **[`humanizer`](../../skills/writing-and-research/humanizer/SKILL.md)** | Programmatically humanizes prose and code comments, purges zero-width tracking watermarks, and evades similarity detection (Turnitin). |
+| **[`unslop`](../../skills/writing-and-research/unslop/SKILL.md)** | Removes AI writing patterns, audits AI tells, and de-slops prose under rigorous preservation contracts and voice presets. |
 | **[`executive-memo-architect`](../../skills/ai-product-and-ux/executive-memo-architect/SKILL.md)** | Authors Amazon-style 6-page narrative memos, board meeting decks, and investor update briefs with high quantitative metric density and rigorous "So What?" financial framing. |
 | **[`knowledge-capture`](../../skills/writing-and-research/knowledge-capture/SKILL.md)** | Extracts structured decisions, action items, and rationale from multi-agent deliberation logs and meeting notes. |
 | **[`office-doc-engine`](../../skills/writing-and-research/office-doc-engine/SKILL.md)** | Formats documentation into professional Microsoft Word (.docx), PowerPoint (.pptx), or PDF deliverables. |

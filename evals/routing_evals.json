@@ -121,7 +121,7 @@
   },
   {
     "id": "eval-25",
-    "input": "Humanize this robotic, AI-sounding technical draft to defeat Turnitin similarity and remove AI detection footprints.",
-    "expected_skill": "humanizer"
+    "input": "Humanize and de-slop this robotic, AI-sounding draft to remove AI writing patterns and restore human voice.",
+    "expected_skill": "unslop"
   }
 ]
