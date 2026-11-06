@@ -142,6 +142,7 @@ Press **`Ctrl+P`** or type **`/`** to open the interactive command palette conta
 - `/secscan`: OWASP vulnerability audit and secret detection.
 - `/backend`: Designs API contracts, middleware, and database schemas.
 - `/frontend`: Implements UI components with responsive styling and polish.
+- `/unslop`: De-slop prose and eliminate AI writing patterns under strict preservation gates.
 - `/git`: Spawns an isolated git worktree for safe code exploration.
 - `/handoff`: Compiles `HANDOFF.md` to preserve state across session resets.
 
