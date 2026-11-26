@@ -212,8 +212,8 @@ You can embody or consult any of the 10 specialist personas on demand. When the 
 
 ---
 
-## 2. Forty-Three Globally Available Skills across 10 Domains
-All 43 skills are indexed globally under `~/.gemini/config/skills/`. Antigravity's progressive disclosure dynamically injects their runbooks when relevant:
+## 2. Forty-Six Globally Available Skills across 10 Domains
+All 46 skills are indexed globally under `~/.gemini/config/skills/`. Antigravity's progressive disclosure dynamically injects their runbooks when relevant:
 - **Orchestration (7)**: `using-agent-skills`, `multi-agent-orchestrator`, `plan-and-execute`, `human-in-the-loop-governor`, `session-handoff`, `agent-trajectory-evaluator`, `get-shit-done`
 - **Software Engineering & Quality (6)**: `code-reviewer`, `bug-hunter`, `backend-architecture`, `frontend-design`, `docker-container-architect`, `git-plumbing-and-automation`
 - **Data Analysis & Modeling (4)**: `advanced-data-analyst`, `ml-feature-and-model-lab`, `eda-and-data-cleaning`, `model-explainability-shap`
@@ -223,7 +223,7 @@ All 43 skills are indexed globally under `~/.gemini/config/skills/`. Antigravity
 - **AI Security & Safety (3)**: `security-vulnerability-scanner`, `prompt-injection-red-teamer`, `guardrails-enforcer`
 - **AI Product & UX (2)**: `agentic-ui-patterns`, `executive-memo-architect`
 - **Writing & Research (5)**: `workspace-researcher`, `knowledge-capture`, `brainstorming`, `office-doc-engine`, `unslop`
-- **Document Skills (1)**: `pptx`
+- **Document Skills (4)**: `docx`, `pdf`, `pptx`, `xlsx`
 - **Foundational Specialists**: `skill-creator`, `agent-memory-architect`, `statistical-hypothesis-tester`, `feature-engineering-pipeline`
 
 ---
@@ -427,7 +427,10 @@ def sync_opencode_commands():
         "workspace-researcher": ("research", "Multi-source web and codebase intelligence gathering"),
         "get-shit-done": ("gsd", "Structured 3-tier work breakdown into milestones and vertical slices"),
         "unslop": ("unslop", "Remove AI writing patterns, de-slop prose, audit AI tells, and restore human voice"),
+        "docx": ("docx", "Document creation, editing, and tracked changes for .docx files"),
+        "pdf": ("pdf", "Comprehensive PDF extraction, form filling, and generation"),
         "pptx": ("pptx", "Presentation creation, editing, and analysis for .pptx files"),
+        "xlsx": ("xlsx", "Spreadsheet creation, formulas, data analysis, and recalculation for .xlsx files"),
         "graphify": ("graphify", "Build or query codebase knowledge graph, dependencies, and architecture"),
         "using-agent-skills": ("using-skills", "Central lifecycle decision tree, 6 operating rules, and skill router")
     }
