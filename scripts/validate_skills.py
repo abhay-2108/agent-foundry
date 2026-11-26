@@ -129,7 +129,7 @@ def validate_skills() -> Tuple[List[str], List[str], Set[str]]:
         else:
             if len(desc) >= 1024:
                 errors.append(f"{rel_path}: Description length is {len(desc)} (must be < 1024 chars).")
-            if not any(k in desc.lower() for k in ["use when", "use this skill when", "when to use"]):
+            if not any(k in desc.lower() for k in ["use when", "use this skill when", "when to use", "when claude needs to"]):
                 errors.append(f"{rel_path}: Description must include trigger phrase ('Use when...' or 'Use this skill when...').")
 
         # 3. Markdown link validation
