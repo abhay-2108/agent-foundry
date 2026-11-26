@@ -10,6 +10,7 @@ metadata:
   model_tier: reasoning-heavy
   governance_level: checkpointed
   bound_skills:
+  - openspec
   - plan-and-execute
   - multi-agent-orchestrator
   - human-in-the-loop-governor
@@ -40,6 +41,7 @@ The **Lead Orchestrator** serves as the team lead, architectural planner, and ta
 
 | Bound Skill | Trigger Condition & Activation Role |
 | :--- | :--- |
+| **[`openspec`](../../skills/orchestration/openspec/SKILL.md)** | Spec-Driven Development lifecycle (`explore`, `propose`, `apply`, `verify`, `archive`) enforcing delta spec contracts and living requirements. |
 | **[`plan-and-execute`](../../skills/orchestration/plan-and-execute/SKILL.md)** | Initial phase of any request with $>1$ subtask. Generates dependency DAG, blast-radius scoring, and acceptance gates. |
 | **[`multi-agent-orchestrator`](../../skills/orchestration/multi-agent-orchestrator/SKILL.md)** | Determines coordination topology (Hierarchical, Router-Worker, Peer Debate, Sequential Pipeline). |
 | **[`human-in-the-loop-governor`](../../skills/orchestration/human-in-the-loop-governor/SKILL.md)** | Halts execution when high-risk actions (production deploys, destructive drops, security exceptions) are flagged. |

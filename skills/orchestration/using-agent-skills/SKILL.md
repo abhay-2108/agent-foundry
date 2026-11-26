@@ -76,6 +76,7 @@ flowchart TD
 
 ### Phase 2: PLAN (Architectural Decomposition & Gating)
 *Goal: Deconstruct work into small, verifiable tasks with explicit rollback points. Always STOP after spec.*
+- **Spec-driven feature lifecycle (explore $\to$ propose $\to$ apply $\to$ verify $\to$ archive)**: $\to$ [`openspec`](../../orchestration/openspec/SKILL.md)
 - **Complex multi-step engineering task**: $\to$ [`plan-and-execute`](../../orchestration/plan-and-execute/SKILL.md) (Gated: SPEC $\to$ PLAN $\to$ TASKS $\to$ IMPLEMENT)
 - **Multi-day codebase exceeding context window**: $\to$ [`get-shit-done`](../../orchestration/get-shit-done/SKILL.md) (3-Tier: Project $\to$ Milestone $\to$ Slice $\to$ Task)
 - **Multi-agent coordination or delegation**: $\to$ [`multi-agent-orchestrator`](../../orchestration/multi-agent-orchestrator/SKILL.md)

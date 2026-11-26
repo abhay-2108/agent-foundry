@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-sync_to_global.py — Synchronizes all skills, agents, workflows, configs, and commands
+sync_to_global.py — Synchronizes all skills, agents, workflows, scripts, configs, and commands
 from the repository workspace to global installations for Antigravity and OpenCode.
 """
 
@@ -25,19 +25,89 @@ AGENT_FOUNDRY_GLOBAL = Path(os.environ.get("AGENT_FOUNDRY_GLOBAL", GEMINI_DIR / 
 GEMINI_CONFIG = GEMINI_DIR / "config"
 GEMINI_CONFIG_SKILLS = GEMINI_CONFIG / "skills"
 OPENCODE_DIR = Path(os.environ.get("OPENCODE_DIR", Path.home() / ".opencode"))
+OPENCODE_CONFIG = Path(os.environ.get("OPENCODE_CONFIG", Path.home() / ".config" / "opencode"))
 
 if os.name == "nt":
     default_opencode_roaming = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "opencode"
 else:
     default_opencode_roaming = Path.home() / ".config" / "opencode"
 OPENCODE_ROAMING = Path(os.environ.get("OPENCODE_ROAMING", default_opencode_roaming))
-OPENCODE_AGENTS = OPENCODE_ROAMING / "agents"
-OPENCODE_COMMANDS = OPENCODE_ROAMING / "commands"
+OPENCODE_AGENTS = OPENCODE_CONFIG / "agents"
+OPENCODE_COMMANDS = OPENCODE_CONFIG / "commands"
+OPENCODE_SKILLS = OPENCODE_CONFIG / "skills"
 
 IGNORE_PATTERNS = shutil.ignore_patterns(
-    ".git", ".memory", ".pytest_cache", "__pycache__", "*.pyc", 
+    ".git", ".memory", ".pytest_cache", "__pycache__", "*.pyc",
     "*.db", "*.sqlite*", "scratch", "tmp", ".venv", "env", "node_modules"
 )
+
+
+def _parse_yaml_frontmatter(raw_text: str) -> tuple:
+    """Parse YAML frontmatter cleanly using PyYAML with fallback."""
+    match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", raw_text, re.DOTALL)
+    if not match:
+        return {}, raw_text
+    fm_text, body = match.group(1), match.group(2)
+    try:
+        import yaml
+        data = yaml.safe_load(fm_text)
+        if isinstance(data, dict):
+            return data, body
+    except Exception:
+        pass
+    data = {}
+    for line in fm_text.splitlines():
+        if ":" in line and not line.startswith(" "):
+            k, v = line.split(":", 1)
+            data[k.strip()] = v.strip().strip('"').strip("'")
+    return data, body
+
+
+def _unlink_if_junction_or_symlink(path: Path) -> None:
+    """Remove a symlink or Windows junction without deleting target contents."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return
+    is_reparse = bool(getattr(st, "st_file_attributes", 0) & 0x0400)
+    if path.is_symlink() or is_reparse:
+        if os.name == "nt" and path.is_dir():
+            subprocess.run(["cmd", "/c", "rmdir", str(path)], capture_output=True)
+        if os.path.lexists(path):
+            path.unlink(missing_ok=True)
+
+
+def _ensure_real_directory(path: Path) -> None:
+    """Guarantee path is a native directory (converting any junction/symlink safely)."""
+    _unlink_if_junction_or_symlink(path)
+    path.mkdir(parents=True, exist_ok=True)
+
+
+def _ensure_junction_or_copy(link_path: Path, target_path: Path) -> None:
+    """Point link_path to target_path via Windows Junction / symlink (falls back to copy)."""
+    if link_path == target_path:
+        return
+    _unlink_if_junction_or_symlink(link_path)
+    if os.path.lexists(link_path):
+        if link_path.is_dir():
+            shutil.rmtree(link_path)
+        else:
+            link_path.unlink()
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            proc = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link_path), str(target_path)],
+                capture_output=True, text=True,
+            )
+            if proc.returncode == 0:
+                return
+        else:
+            link_path.symlink_to(target_path, target_is_directory=True)
+            return
+    except Exception:
+        pass
+    shutil.copytree(target_path, link_path, ignore=IGNORE_PATTERNS)
 
 
 def run_pre_sync_validations():
@@ -47,10 +117,12 @@ def run_pre_sync_validations():
     """
     print("[*] 0. Running pre-sync verification suites...")
     tests = [
+        ("Native OpenSpec Engine", [sys.executable, str(WORKSPACE / "skills" / "orchestration" / "openspec" / "scripts" / "openspec_engine.py"), "--test"]),
+        ("Dynamic Prompt Auto-Router", [sys.executable, str(WORKSPACE / "scripts" / "auto_router.py"), "--test"]),
         ("Agent Foundry FastMCP Server", [sys.executable, str(WORKSPACE / "mcp_servers" / "agent_foundry_server.py"), "--test"]),
         ("3-Tier Memory Engine & Poisoning Guardrails", [sys.executable, str(WORKSPACE / "memory" / "memory_engine.py"), "--test"]),
         ("Skills & Agents Spec Validator", [sys.executable, str(WORKSPACE / "scripts" / "validate_skills.py")]),
-        ("Routing Accuracy Benchmark (25 Cases)", [sys.executable, str(WORKSPACE / "evals" / "eval_router.py")]),
+        ("Routing Accuracy Benchmark (35 Cases)", [sys.executable, str(WORKSPACE / "evals" / "eval_router.py")]),
     ]
     for name, cmd in tests:
         print(f"    -> Verifying {name}...")
@@ -76,11 +148,12 @@ def run_pre_sync_validations():
         print(f"       [PASS] {name}")
     print("    [+] All pre-sync validations passed successfully!\n")
 
+
 def sync_agent_foundry_global():
     print("[*] 1. Syncing workspace to global Agent Foundry (~/.gemini/agent-foundry)...")
     AGENT_FOUNDRY_GLOBAL.mkdir(parents=True, exist_ok=True)
-    
-    top_dirs = ["agents", "benchmarks", "mcp_servers", "memory", "references", "skills", "workflows"]
+
+    top_dirs = ["agents", "benchmarks", "mcp_servers", "memory", "references", "scripts", "skills", "workflows"]
     for d in top_dirs:
         src = WORKSPACE / d
         dst = AGENT_FOUNDRY_GLOBAL / d
@@ -89,8 +162,7 @@ def sync_agent_foundry_global():
                 shutil.rmtree(dst)
             shutil.copytree(src, dst, ignore=IGNORE_PATTERNS)
             print(f"    [+] Mirrored {d}/ -> {dst}")
-            
-    # Copy root documentation and config files
+
     for f in ["README.md", ".gitignore"]:
         src = WORKSPACE / f
         dst = AGENT_FOUNDRY_GLOBAL / f
@@ -98,17 +170,19 @@ def sync_agent_foundry_global():
             shutil.copy2(src, dst)
             print(f"    [+] Copied {f} -> {dst}")
 
+
 def sync_shared_references():
-    print("[*] 2. Syncing canonical references/ to global directories (~/.gemini/config/references, etc.)...")
+    print("[*] 2. Syncing canonical references/ to global directories...")
     ref_src = WORKSPACE / "references"
     if not ref_src.exists():
         return
-        
+
     targets = [
         GEMINI_CONFIG / "references",
         AGENT_FOUNDRY_GLOBAL / "references",
         OPENCODE_ROAMING / "references",
-        OPENCODE_DIR / "references"
+        OPENCODE_DIR / "references",
+        OPENCODE_CONFIG / "references",
     ]
     for dst in targets:
         dst.mkdir(parents=True, exist_ok=True)
@@ -116,46 +190,67 @@ def sync_shared_references():
             shutil.copy2(f, dst / f.name)
         print(f"    [+] Mirrored references/ -> {dst}")
 
-def sync_antigravity_config_skills():
-    print("[*] 3. Syncing skills to Antigravity global config (~/.gemini/config/skills)...")
-    GEMINI_CONFIG_SKILLS.mkdir(parents=True, exist_ok=True)
-    
-    # Locate all SKILL.md files under WORKSPACE/skills
+
+def _deploy_flat_skills(dest_root: Path) -> int:
+    """Copy all skills into a flat <skill-name>/ directory layout with bundled references."""
+    dest_root.mkdir(parents=True, exist_ok=True)
     ref_src = WORKSPACE / "references"
     active_skills = {p.parent.name for p in (WORKSPACE / "skills").rglob("SKILL.md")}
 
-    # Purge obsolete skills
-    for existing in GEMINI_CONFIG_SKILLS.iterdir():
+    for existing in dest_root.iterdir():
         if existing.is_dir() and existing.name not in active_skills:
             shutil.rmtree(existing)
-            print(f"    [-] Purged obsolete skill from global config: {existing.name}")
+            print(f"    [-] Purged obsolete skill from {dest_root}: {existing.name}")
 
     skill_count = 0
     for skill_file in (WORKSPACE / "skills").rglob("SKILL.md"):
         skill_dir = skill_file.parent
         skill_name = skill_dir.name
-        
-        # Copy to flat directory in GEMINI_CONFIG_SKILLS for native Antigravity discovery
-        target_dir = GEMINI_CONFIG_SKILLS / skill_name
+        target_dir = dest_root / skill_name
         if target_dir.exists():
             shutil.rmtree(target_dir)
         shutil.copytree(skill_dir, target_dir, ignore=IGNORE_PATTERNS)
 
-        # Self-contained portability guarantee (resolving Issue #361):
-        # Bundle references/ directly inside each deployed skill folder so relative links
-        # (e.g. references/done.md or ../../references/done.md) never break in isolation.
+        # Bundle root canonical references without overwriting skill-owned references
         if ref_src.exists():
             skill_ref_dir = target_dir / "references"
-            if skill_ref_dir.exists():
-                shutil.rmtree(skill_ref_dir)
-            shutil.copytree(ref_src, skill_ref_dir, ignore=IGNORE_PATTERNS)
-
+            skill_ref_dir.mkdir(parents=True, exist_ok=True)
+            for ref_file in ref_src.glob("*.md"):
+                if not (skill_ref_dir / ref_file.name).exists():
+                    shutil.copy2(ref_file, skill_ref_dir / ref_file.name)
         skill_count += 1
-        
-    print(f"    [+] Deployed {skill_count} flat skills (with bundled references) to {GEMINI_CONFIG_SKILLS}")
+    return skill_count
+
+
+def sync_antigravity_config_skills():
+    print("[*] 3. Syncing flat skills to Antigravity, Plugin & OpenCode global dirs...")
+    ag_count = _deploy_flat_skills(GEMINI_CONFIG_SKILLS)
+    print(f"    [+] Deployed {ag_count} flat skills to {GEMINI_CONFIG_SKILLS}")
+
+    # Keep agent-foundry plugin in sync (skills, agents, workflows)
+    plugin_root = GEMINI_CONFIG / "plugins" / "agent-foundry"
+    if plugin_root.exists():
+        _deploy_flat_skills(plugin_root / "skills")
+        for sub in ("agents", "workflows"):
+            src = WORKSPACE / sub
+            dst = plugin_root / sub
+            if src.exists():
+                if dst.exists():
+                    shutil.rmtree(dst)
+                shutil.copytree(src, dst, ignore=IGNORE_PATTERNS)
+        print(f"    [+] Synced plugin bundle -> {plugin_root}")
+
+    # Deploy flat 1-level skills directly into ~/.config/opencode/skills/ for native file watching
+    _ensure_real_directory(OPENCODE_SKILLS)
+    oc_count = _deploy_flat_skills(OPENCODE_SKILLS)
+    if OPENCODE_ROAMING != OPENCODE_CONFIG:
+        _ensure_junction_or_copy(OPENCODE_ROAMING / "skills", OPENCODE_SKILLS)
+    _ensure_junction_or_copy(OPENCODE_DIR / "skills", OPENCODE_SKILLS)
+    print(f"    [+] Deployed {oc_count} flat skills directly to {OPENCODE_SKILLS}")
+
 
 def update_skills_json():
-    print("[*] 3. Updating Antigravity ~/.gemini/config/skills.json...")
+    print("[*] 4. Updating Antigravity ~/.gemini/config/skills.json...")
     domains = [
         "ai-product-and-ux",
         "ai-security-safety",
@@ -166,55 +261,74 @@ def update_skills_json():
         "orchestration",
         "rag-and-knowledge",
         "software-engineering",
-        "writing-and-research"
+        "writing-and-research",
     ]
-    
+
     entries = [
         {"path": str(GEMINI_CONFIG_SKILLS).replace("\\", "/")},
         {"path": str(AGENT_FOUNDRY_GLOBAL / "skills").replace("\\", "/")},
-        {"path": str(WORKSPACE / "skills").replace("\\", "/")}
+        {"path": str(WORKSPACE / "skills").replace("\\", "/")},
     ]
-    
+
     for d in domains:
         entries.append({"path": str(AGENT_FOUNDRY_GLOBAL / "skills" / d).replace("\\", "/")})
         entries.append({"path": str(WORKSPACE / "skills" / d).replace("\\", "/")})
-        
+
     skills_json_path = GEMINI_CONFIG / "skills.json"
     skills_json_path.write_text(json.dumps({"entries": entries}, indent=2), encoding="utf-8")
     print(f"    [+] Updated {skills_json_path} with {len(entries)} discovery paths.")
 
-def update_global_guidance_md():
-    print("[*] 4. Updating ~/.gemini/config/AGENTS.md & GEMINI.md...")
+
+def _build_global_guidance_md() -> str:
     memory_db_path = "~/.gemini/agent_foundry_memory.db"
     wf_engine_path = "~/.gemini/agent-foundry/workflows/workflow_engine.py"
     wf_sample_path = "~/.gemini/agent-foundry/workflows/<name>/workflow.json"
 
-    content = f"""# Agent Foundry Global System Instructions & Capabilities
+    return f"""# Agent Foundry Global System Instructions & Capabilities
 
 You have direct access to the **Agent Foundry Ecosystem** installed globally on this machine.
-Whenever you are chatting in any project or workspace, you have access to these capabilities:
+Whenever you are chatting in any project or workspace, follow the **Proactive Auto-Dispatch Protocol** below so the user never has to manually call `@agent`, `/skill`, or MCP tools by name.
+
+---
+
+## 0. Mandatory Proactive Auto-Dispatch Protocol
+For every non-trivial request, automatically classify intent across **Skills**, **Agent Personas**, **Workflows**, and **MCP Servers** before acting:
+1. **Dynamic Auto-Router**: When `agent-foundry` MCP is available, call `route_prompt(user_prompt, workspace_path)` (or follow the domain mappings below) to obtain the exact Skills, Specialist Personas, and MCP tools for the task.
+2. **Automatic Skill Loading**: Immediately read the matching `SKILL.md` (progressive disclosure) when intent matches:
+   - Spec-driven feature/architecture lifecycle or workspace has `openspec/` $\\to$ `openspec`
+   - Ambiguous design / trade-off $\\to$ `brainstorming` or `llm-council`
+   - Multi-step implementation $\\to$ `plan-and-execute` or `get-shit-done`
+   - Codebase query & `graphify-out/graph.json` exists $\\to$ `graphify` (`graphify query` before raw file reads)
+   - Office formats $\\to$ `pptx` (slides), `docx` (Word), `pdf` (PDF/forms), `xlsx` (Excel)
+   - Prose cleanup / AI tells $\\to$ `unslop`
+   - Security / diff review / debugging $\\to$ `security-vulnerability-scanner`, `code-reviewer`, `bug-hunter`
+3. **Automatic Persona & Subagent Delegation**: Automatically adopt the matching specialist persona (or dispatch subagents in parallel for multi-domain tasks like security audit + code review or deep research) without waiting for `@persona` tags.
+4. **Automatic MCP Server Invocation**: Proactively call relevant configured MCP tools:
+   - **`agent-foundry`**: `route_prompt`, `memory_query_facts` (check prior project facts), `memory_record_fact` (save decisions), `evaluate_risk` (before destructive shell commands), `openspec_*` (Spec-Driven Development), `hybrid_search`, `workflow_execute`.
+   - **`firebase-mcp-server`**: Firebase projects, Firestore, security rules, deploy.
+   - **`StitchMCP`**: UI screen generation, wireframes, design systems.
+   - **`github-mcp-server`**: GitHub PRs, issues, repo operations.
+   - **`rea`**: Reverse engineering Electron, native binaries, APK, firmware.
 
 ---
 
 ## 1. Ten Autonomous Specialist Personas
-You can embody or consult any of the 10 specialist personas on demand. When the user specifies a persona (e.g., `@code-quality-auditor`, `@security-red-teamer`, `@lead-orchestrator`), adopt their exact domain mindset and quality standards:
-
-1. **`lead-orchestrator`**: Master coordinator; breaks ambiguous problems into step-by-step DAG plans, assigns sub-tasks, and verifies exit criteria.
-2. **`research-analyst`**: Exhaustive discovery; reads file hierarchies, maps dependency graphs, and discovers hidden bugs without making destructive edits.
-3. **`fullstack-engineer`**: Production-grade feature builder; implements clean backend APIs, responsive frontends, and comprehensive test suites.
-4. **`code-quality-auditor`**: Senior staff engineer; reviews code against strict anti-patterns, cyclomatic complexity limits, and type safety.
-5. **`security-red-teamer`**: Offensive/defensive security specialist; tests for injection, CVEs, secret leaks, path traversals, and boundary violations.
-6. **`data-scientist`**: Quantitative rigor; performs exploratory data analysis, feature engineering pipelines, and statistical hypothesis testing.
-7. **`browser-navigator`**: E2E web specialist; designs DOM interactions, verifies UI layouts, and captures visual regression evidence.
-8. **`sre-devops-guardian`**: Reliability engineer; inspects Dockerfiles, CI/CD pipelines, latency budgets, and health check architectures.
-9. **`finops-token-router`**: Inference economist; optimizes context windows, enforces token budgets, leverages prompt caching, and reduces API costs.
-10. **`technical-writer-scribe`**: Documentation architect; creates structured markdown, architecture decision records (ADRs), and visual mermaid diagrams.
+1. **`lead-orchestrator`**: Master coordinator; breaks ambiguous problems into specs/DAGs (`openspec`, `plan-and-execute`), arbitrates decisions (`llm-council`), and verifies exit criteria.
+2. **`research-analyst`**: Exhaustive discovery (`graphify`, `workspace-researcher`, `agentic-rag-engineer`); maps architecture without destructive edits.
+3. **`fullstack-engineer`**: Production feature builder (`backend-architecture`, `frontend-design`, `mcp-tool-integrator`, `openspec` apply).
+4. **`code-quality-auditor`**: Senior staff reviewer (`code-reviewer`, `bug-hunter`, `llm-evals-engineer`); enforces verification evidence and pre-merge quality gates.
+5. **`security-red-teamer`**: Security specialist (`security-vulnerability-scanner`, `prompt-injection-red-teamer`, `guardrails-enforcer`).
+6. **`data-scientist`**: Quantitative rigor (`eda-and-data-cleaning`, `feature-engineering-pipeline`, `statistical-hypothesis-tester`, `model-explainability-shap`).
+7. **`browser-navigator`**: E2E web specialist; inspects DOM, interacts with live apps, captures visual evidence.
+8. **`sre-devops-guardian`**: Reliability engineer (`docker-container-architect`, `git-plumbing-and-automation`).
+9. **`finops-token-router`**: Inference economist (`llm-observability`, `llm-evals-engineer`).
+10. **`technical-writer-scribe`**: Documentation & media architect (`docx`, `pdf`, `pptx`, `xlsx`, `unslop`, `knowledge-capture`, `executive-memo-architect`).
 
 ---
 
-## 2. Forty-Six Globally Available Skills across 10 Domains
-All 46 skills are indexed globally under `~/.gemini/config/skills/`. Antigravity's progressive disclosure dynamically injects their runbooks when relevant:
-- **Orchestration (7)**: `using-agent-skills`, `multi-agent-orchestrator`, `plan-and-execute`, `human-in-the-loop-governor`, `session-handoff`, `agent-trajectory-evaluator`, `get-shit-done`
+## 2. Forty-Seven Globally Available Skills across 10 Domains
+All skills are indexed globally under `~/.gemini/config/skills/` and `~/.config/opencode/skills/`:
+- **Orchestration (8)**: `openspec`, `using-agent-skills`, `multi-agent-orchestrator`, `plan-and-execute`, `human-in-the-loop-governor`, `session-handoff`, `agent-trajectory-evaluator`, `get-shit-done`
 - **Software Engineering & Quality (6)**: `code-reviewer`, `bug-hunter`, `backend-architecture`, `frontend-design`, `docker-container-architect`, `git-plumbing-and-automation`
 - **Data Analysis & Modeling (4)**: `advanced-data-analyst`, `ml-feature-and-model-lab`, `eda-and-data-cleaning`, `model-explainability-shap`
 - **Database & Data Engineering (3)**: `data-pipeline-etl`, `vector-database-architect`, `streaming-and-event-driven`
@@ -228,52 +342,38 @@ All 46 skills are indexed globally under `~/.gemini/config/skills/`. Antigravity
 
 ---
 
-## 3. Persistent 3-Tier Memory Engine
-Memories persist globally across all workspaces and sessions in SQLite at:
-`{memory_db_path}`
-
-- **Tier 1 (Working Memory)**: Use `memory_add_working_note` and `memory_get_working_scratchpad` for active session milestones.
-- **Tier 2 (Episodic Memory)**: Use `memory_log_episode` and `memory_get_recent_episodes` to track completed steps.
-- **Tier 3 (Semantic Memory)**: Use `memory_record_fact` and `memory_query_facts` to store and recall reusable architectural patterns, user preferences, and project facts.
-*Guideline*: When discovering critical project conventions or decisions, record them with `memory_record_fact` so subsequent sessions recall them.
-
----
-
-## 4. Five Multi-Agent Workflows
-Execute declarative multi-agent workflows using the MCP tool `workflow_execute` or via the CLI:
-`python "{wf_engine_path}" --run "{wf_sample_path}"`
-
-- `deep-research`: Multi-stage codebase exploration and technical specification generation.
-- `feature-factory`: End-to-end specification, implementation, and code-quality audit.
-- `self-healing-code`: Automated bug discovery, security vulnerability scan, and patch generation.
-- `model-fairness-audit`: Rigorous statistical bias testing and SHAP explainability audit.
-- `data-driven-insights`: End-to-end data ingestion, SQL pattern mining, statistical validation, and executive brief generation.
-
----
-
-## 5. Agent Foundry FastMCP Tools
-The `"agent-foundry"` MCP server is registered globally in `mcp_config.json` and exposes:
-- `execute_python`: Safe subprocess execution with AST parsing and timeouts.
-- `run_shell`: Safe shell command execution.
-- `read_file_safe`, `write_file_safe`, `list_directory_safe`: Workspace-bounded filesystem tools.
-- `hybrid_search`, `index_documents`: BM25 + Vector ranking tools.
-- `memory_record_fact`, `memory_query_facts`, `memory_log_episode`: Cross-project SQLite memory tools with offline anti-poisoning guardrails.
-- `workflow_list`, `workflow_execute`: Declarative multi-agent DAG runner with offline acceptance criteria verification.
-- `evaluate_risk`: Assess command blast radius and security risk severity.
+## 3. Persistent 3-Tier Memory & Multi-Agent Workflows
+- **3-Tier Memory (`{memory_db_path}`)**: `memory_add_working_note`, `memory_log_episode`, `memory_record_fact` / `memory_query_facts`.
+- **6 Workflows (`python "{wf_engine_path}" --run "{wf_sample_path}"`)**:
+  `openspec-lifecycle`, `deep-research`, `feature-factory`, `self-healing-code`, `model-fairness-audit`, `data-driven-insights`.
 """
+
+
+def update_global_guidance_md():
+    print("[*] 5. Updating Antigravity & OpenCode global AGENTS.md / GEMINI.md...")
+    content = _build_global_guidance_md()
+
     (GEMINI_CONFIG / "AGENTS.md").write_text(content, encoding="utf-8")
     (GEMINI_CONFIG / "GEMINI.md").write_text(content, encoding="utf-8")
 
-    # Also update plugin rules if present
+    # Keep OpenCode global instructions in sync
+    OPENCODE_CONFIG.mkdir(parents=True, exist_ok=True)
+    (OPENCODE_CONFIG / "AGENTS.md").write_text(content, encoding="utf-8")
+
+    # Remove duplicate full copy from plugin rules (AGENTS.md/GEMINI.md already load globally)
     plugin_rule = GEMINI_CONFIG / "plugins" / "agent-foundry" / "rules" / "agent_foundry.md"
     if plugin_rule.parent.exists():
-        plugin_rule.write_text(content, encoding="utf-8")
-        print("    [+] Updated agent_foundry.md in ~/.gemini/config/plugins/agent-foundry/rules")
+        plugin_rule.write_text(
+            "# Agent Foundry Plugin Active\nSee global `~/.gemini/config/AGENTS.md` for the Proactive Auto-Dispatch Protocol and capability catalog.\n",
+            encoding="utf-8",
+        )
+        print("    [+] Updated compact plugin pointer in ~/.gemini/config/plugins/agent-foundry/rules")
 
-    print("    [+] Updated AGENTS.md and GEMINI.md in ~/.gemini/config")
+    print("    [+] Updated AGENTS.md & GEMINI.md for Antigravity and OpenCode.")
+
 
 def update_mcp_config():
-    print("[*] 5. Updating Antigravity mcp_config.json...")
+    print("[*] 6. Updating Antigravity & OpenCode MCP configurations...")
     mcp_config_path = GEMINI_CONFIG / "mcp_config.json"
     if mcp_config_path.exists():
         try:
@@ -286,105 +386,137 @@ def update_mcp_config():
                 ],
                 "env": {
                     "PYTHONPATH": str(AGENT_FOUNDRY_GLOBAL),
-                    "AGENT_FOUNDRY_GLOBAL_DB": str(GEMINI_DIR / "agent_foundry_memory.db")
+                    "AGENT_FOUNDRY_GLOBAL_DB": str(GEMINI_DIR / "agent_foundry_memory.db"),
                 },
-                "disabled": servers.get("agent-foundry", {}).get("disabled", False)
+                "disabled": False,
             }
             mcp_config_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-            print(f"    [+] Updated {mcp_config_path} with dynamic agent-foundry configuration.")
+            print(f"    [+] Enabled canonical agent-foundry MCP in {mcp_config_path}")
         except Exception as e:
             print(f"    [!] Warning: Failed to update {mcp_config_path}: {e}")
 
+    # Clear duplicate server in plugin mcp_config.json so Antigravity does not collide
     plugin_mcp_config = GEMINI_CONFIG / "plugins" / "agent-foundry" / "mcp_config.json"
     if plugin_mcp_config.exists():
         try:
-            plugin_data = json.loads(plugin_mcp_config.read_text(encoding="utf-8-sig"))
-            p_servers = plugin_data.setdefault("mcpServers", {})
-            p_servers["agent-foundry"] = {
-                "command": sys.executable,
-                "args": [
-                    str(WORKSPACE / "mcp_servers" / "agent_foundry_server.py")
-                ],
-                "env": {
-                    "PYTHONPATH": str(WORKSPACE),
-                    "AGENT_FOUNDRY_GLOBAL_DB": str(GEMINI_DIR / "agent_foundry_memory.db")
-                }
-            }
-            plugin_mcp_config.write_text(json.dumps(plugin_data, indent=2), encoding="utf-8")
-            print(f"    [+] Updated {plugin_mcp_config} with dynamic agent-foundry configuration.")
+            plugin_mcp_config.write_text(json.dumps({"mcpServers": {}}, indent=2), encoding="utf-8")
+            print(f"    [+] Cleared duplicate server entry in {plugin_mcp_config}")
         except Exception as e:
             print(f"    [!] Warning: Failed to update {plugin_mcp_config}: {e}")
 
-    # OpenCode MCP configuration (~/.config/opencode/opencode.jsonc)
-    opencode_cfg = Path.home() / ".config" / "opencode" / "opencode.jsonc"
-    if opencode_cfg.exists():
-        try:
+    # OpenCode v2 MCP & Instructions configuration (~/.config/opencode/opencode.jsonc)
+    opencode_cfg = OPENCODE_CONFIG / "opencode.jsonc"
+    OPENCODE_CONFIG.mkdir(parents=True, exist_ok=True)
+    try:
+        cfg_data = {}
+        if opencode_cfg.exists():
             cfg_text = opencode_cfg.read_text(encoding="utf-8")
             clean_lines = [re.sub(r"(?<!https:)(?<!http:)//.*$", "", l) for l in cfg_text.splitlines()]
             cfg_data = json.loads("\n".join(clean_lines))
-            mcp_sec = cfg_data.setdefault("mcp", {})
-            mcp_sec["agent-foundry"] = {
-                "type": "local",
-                "command": [
-                    sys.executable,
-                    str(AGENT_FOUNDRY_GLOBAL / "mcp_servers" / "agent_foundry_server.py")
-                ],
-                "environment": {
-                    "PYTHONPATH": str(AGENT_FOUNDRY_GLOBAL),
-                    "AGENT_FOUNDRY_GLOBAL_DB": str(GEMINI_DIR / "agent_foundry_memory.db")
-                },
-                "enabled": True
-            }
-            opencode_cfg.write_text(json.dumps(cfg_data, indent=2), encoding="utf-8")
-            print(f"    [+] Updated {opencode_cfg} with agent-foundry FastMCP server.")
-        except Exception as e:
-            print(f"    [!] Warning: Failed to update {opencode_cfg}: {e}")
+
+        cfg_data["$schema"] = "https://opencode.ai/config.json"
+        global_agents_md = str(OPENCODE_CONFIG / "AGENTS.md").replace("\\", "/")
+        instructions = cfg_data.get("instructions", [])
+        if not isinstance(instructions, list):
+            instructions = []
+        if global_agents_md not in instructions:
+            instructions.append(global_agents_md)
+        cfg_data["instructions"] = instructions
+
+        old_mcp = cfg_data.get("mcp", {})
+        if not isinstance(old_mcp, dict):
+            old_mcp = {}
+
+        # Migrate any flat v1 server entries into v2 mcp.servers
+        timeout_cfg = old_mcp.get("timeout", {"startup": 120000, "catalog": 60000})
+        servers = old_mcp.get("servers", {})
+        if not isinstance(servers, dict):
+            servers = {}
+        for k, v in old_mcp.items():
+            if k not in ("timeout", "servers") and isinstance(v, dict):
+                v_copy = dict(v)
+                if "enabled" in v_copy:
+                    v_copy["disabled"] = not bool(v_copy.pop("enabled"))
+                servers[k] = v_copy
+
+        servers["agent-foundry"] = {
+            "type": "local",
+            "command": [
+                sys.executable,
+                str(AGENT_FOUNDRY_GLOBAL / "mcp_servers" / "agent_foundry_server.py"),
+            ],
+            "environment": {
+                "PYTHONPATH": str(AGENT_FOUNDRY_GLOBAL),
+                "AGENT_FOUNDRY_GLOBAL_DB": str(GEMINI_DIR / "agent_foundry_memory.db"),
+            },
+            "disabled": False,
+        }
+
+        cfg_data["mcp"] = {
+            "timeout": timeout_cfg,
+            "servers": servers,
+        }
+        opencode_cfg.write_text(json.dumps(cfg_data, indent=2), encoding="utf-8")
+        print(f"    [+] Updated OpenCode v2 config & mcp.servers in {opencode_cfg}")
+    except Exception as e:
+        print(f"    [!] Warning: Failed to update {opencode_cfg}: {e}")
+
 
 def sync_opencode_agents():
-    print("[*] 5. Syncing enriched agent specs to OpenCode (~/AppData/Roaming/opencode/agents)...")
-    OPENCODE_AGENTS.mkdir(parents=True, exist_ok=True)
-    
+    print("[*] 7. Syncing OpenCode v2 agent specs (primary/subagent auto-dispatch)...")
+    _ensure_real_directory(OPENCODE_AGENTS)
+    if OPENCODE_ROAMING != OPENCODE_CONFIG:
+        _ensure_junction_or_copy(OPENCODE_ROAMING / "agents", OPENCODE_AGENTS)
+    _ensure_junction_or_copy(OPENCODE_DIR / "agents", OPENCODE_AGENTS)
+
+    # Clear legacy .md files
+    active_names = set()
     agent_dirs = [d for d in (WORKSPACE / "agents").iterdir() if d.is_dir() and (d / "AGENT.md").exists()]
     for d in agent_dirs:
         agent_name = d.name
-        agent_md = d / "AGENT.md"
-        raw_text = agent_md.read_text(encoding="utf-8")
-        
-        # Extract YAML frontmatter
-        match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", raw_text, re.DOTALL)
-        if match:
-            fm_text, body = match.group(1), match.group(2)
-            # Parse simple fields from frontmatter
-            desc = "Autonomous specialist agent"
-            for line in fm_text.splitlines():
-                if line.startswith("description:"):
-                    desc = line.split(":", 1)[1].strip()
-                    break
-        else:
-            desc = "Autonomous specialist agent"
-            body = raw_text
-            
-        opencode_header = f"""---
-description: {desc}
-mode: primary
-model: anthropic/claude-3-7-sonnet-20250219
-temperature: 0.1
-permissions:
-  edit: allow
-  bash: allow
-  write: allow
-  read: allow
----
+        active_names.add(f"{agent_name}.md")
+        raw_text = (d / "AGENT.md").read_text(encoding="utf-8")
+        fm, body = _parse_yaml_frontmatter(raw_text)
+        desc = str(fm.get("description", "Autonomous specialist agent")).replace("\n", " ").strip()
+        meta = fm.get("metadata", {}) if isinstance(fm.get("metadata"), dict) else {}
+        bound = meta.get("bound_skills", []) if isinstance(meta.get("bound_skills"), list) else []
+        # Escape quotes safely in single-line YAML string
+        desc_safe = json.dumps(desc)
 
-"""
+        # mode: all lets primary agents invoke specialists automatically as subagents AND lets user Tab-select
+        skill_hints = "\n".join(f"- `~/.config/opencode/skills/{s}/SKILL.md`" for s in bound)
+        auto_note = (
+            f"\n\n## OpenCode Skill & MCP Auto-Activation\n"
+            f"Automatically read and execute bound skills when triggered:\n{skill_hints}\n"
+            f"Proactively call `agent-foundry` MCP (`route_prompt`, `memory_query_facts`, `evaluate_risk`, `openspec_*`) when applicable.\n"
+        ) if skill_hints else ""
+
+        opencode_header = (
+            f"---\n"
+            f"description: {desc_safe}\n"
+            f"mode: all\n"
+            f"permissions:\n"
+            f"  - action: \"*\"\n"
+            f"    resource: \"*\"\n"
+            f"    effect: allow\n"
+            f"---\n\n"
+        )
         target_file = OPENCODE_AGENTS / f"{agent_name}.md"
-        target_file.write_text(opencode_header + body.strip() + "\n", encoding="utf-8")
-        print(f"    [+] Updated OpenCode agent: {target_file.name}")
+        target_file.write_text(opencode_header + body.strip() + auto_note, encoding="utf-8")
+        print(f"    [+] Updated OpenCode v2 agent: {target_file.name}")
+
+    for existing in OPENCODE_AGENTS.glob("*.md"):
+        if existing.name not in active_names:
+            existing.unlink()
+
 
 def sync_opencode_commands():
-    print("[*] 6. Syncing slash commands to OpenCode (~/AppData/Roaming/opencode/commands)...")
-    OPENCODE_COMMANDS.mkdir(parents=True, exist_ok=True)
-    
+    print("[*] 8. Syncing slash commands to OpenCode...")
+    _ensure_real_directory(OPENCODE_COMMANDS)
+    if OPENCODE_ROAMING != OPENCODE_CONFIG:
+        _ensure_junction_or_copy(OPENCODE_ROAMING / "commands", OPENCODE_COMMANDS)
+    _ensure_junction_or_copy(OPENCODE_DIR / "commands", OPENCODE_COMMANDS)
+
     skill_command_map = {
         "advanced-data-analyst": ("analyst", "Deep tabular data exploration, statistical analysis, SQL patterns, and executive briefs"),
         "agent-memory-architect": ("memory", "Manage 3-tier memory engine (Working, Episodic, Semantic)"),
@@ -415,6 +547,12 @@ def sync_opencode_commands():
         "model-explainability-shap": ("shap", "Compute Shapley values, beeswarm summary plots, and demographic parity"),
         "multi-agent-orchestrator": ("orchestrate", "Design multi-agent topologies (DAG, Router, Consensus, Hierarchical)"),
         "office-doc-engine": ("docgen", "Programmatically create or convert Word, Excel, and PDF documents"),
+        "openspec": ("openspec", "Spec-Driven Development orchestrator (explore, propose, apply, verify, archive)"),
+        "openspec-explore": ("openspec-explore", "Explore architecture and requirements before creating an OpenSpec change"),
+        "openspec-propose": ("openspec-propose", "Create an OpenSpec proposal, delta specs, design, and task checklist"),
+        "openspec-apply": ("openspec-apply", "Implement approved OpenSpec tasks sequentially with verification"),
+        "openspec-verify": ("openspec-verify", "Verify implementation matches OpenSpec specs, design, and quality gates"),
+        "openspec-archive": ("openspec-archive", "Sync OpenSpec delta specs into main specs and archive the change"),
         "plan-and-execute": ("plan", "Decompose ambiguous goals into DAG plans with rollback checkpoints"),
         "prompt-architect": ("prompt", "Author deterministic structured prompts with XML boundary tags"),
         "prompt-injection-red-teamer": ("redteam", "Adversarial red-teaming against jailbreaks and indirect injection"),
@@ -432,10 +570,9 @@ def sync_opencode_commands():
         "pptx": ("pptx", "Presentation creation, editing, and analysis for .pptx files"),
         "xlsx": ("xlsx", "Spreadsheet creation, formulas, data analysis, and recalculation for .xlsx files"),
         "graphify": ("graphify", "Build or query codebase knowledge graph, dependencies, and architecture"),
-        "using-agent-skills": ("using-skills", "Central lifecycle decision tree, 6 operating rules, and skill router")
+        "using-agent-skills": ("using-skills", "Central lifecycle decision tree, 6 operating rules, and skill router"),
     }
-    
-    # Clean up stale commands
+
     active_cmds = {f"{cmd}.md" for _, (cmd, _) in skill_command_map.items()}
     for existing in OPENCODE_COMMANDS.glob("*.md"):
         if existing.name not in active_cmds:
@@ -448,16 +585,27 @@ def sync_opencode_commands():
     count = 0
     for skill_name, (cmd_name, desc) in skill_command_map.items():
         cmd_file = OPENCODE_COMMANDS / f"{cmd_name}.md"
-        target_skill = "unslop" if skill_name == "unslop-alias" else skill_name
+        if skill_name == "unslop-alias":
+            target_skill = "unslop"
+            phase_hint = ""
+        elif skill_name.startswith("openspec-"):
+            target_skill = "openspec"
+            phase = skill_name.split("-", 1)[1]
+            phase_hint = f" (run the `{phase}` phase)"
+        else:
+            target_skill = skill_name
+            phase_hint = ""
+
         content = f"""---
 description: {desc}
 ---
-Use the {target_skill} skill to: $ARGUMENTS
+Use the {target_skill} skill{phase_hint} to: $ARGUMENTS
 """
         cmd_file.write_text(content, encoding="utf-8")
         count += 1
-        
+
     print(f"    [+] Created/updated {count} OpenCode slash command definitions in {OPENCODE_COMMANDS}")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Agent Foundry Global Synchronization")
@@ -487,6 +635,7 @@ def main():
     print("=======================================================")
     print("  [+] ALL GLOBAL SYNCHRONIZATIONS COMPLETED SUCCESSFULLY!")
     print("=======================================================")
+
 
 if __name__ == "__main__":
     main()

@@ -14,6 +14,10 @@ metadata:
   - executive-memo-architect
   - knowledge-capture
   - office-doc-engine
+  - docx
+  - pdf
+  - pptx
+  - xlsx
   - workspace-researcher
   - llm-observability
 ---
@@ -41,6 +45,10 @@ The **Technical Writer & Scribe** is the documentation architect and historian f
 | **[`executive-memo-architect`](../../skills/ai-product-and-ux/executive-memo-architect/SKILL.md)** | Authors Amazon-style 6-page narrative memos, board meeting decks, and investor update briefs with high quantitative metric density and rigorous "So What?" financial framing. |
 | **[`knowledge-capture`](../../skills/writing-and-research/knowledge-capture/SKILL.md)** | Extracts structured decisions, action items, and rationale from multi-agent deliberation logs and meeting notes. |
 | **[`office-doc-engine`](../../skills/writing-and-research/office-doc-engine/SKILL.md)** | Formats documentation into professional Microsoft Word (.docx), PowerPoint (.pptx), or PDF deliverables. |
+| **[`docx`](../../skills/document-skills/docx/SKILL.md)** | Full OOXML Word document creation, tracked changes, comments, and formatting preservation. |
+| **[`pdf`](../../skills/document-skills/pdf/SKILL.md)** | PDF text/table extraction, form field filling, merging, splitting, and generation. |
+| **[`pptx`](../../skills/document-skills/pptx/SKILL.md)** | PowerPoint slide deck creation, OOXML editing, layout manipulation, and speaker notes. |
+| **[`xlsx`](../../skills/document-skills/xlsx/SKILL.md)** | Excel workbook creation, dynamic formulas, data analysis, and recalculation checks. |
 | **[`workspace-researcher`](../../skills/writing-and-research/workspace-researcher/SKILL.md)** | Indexes project codebases and cross-references existing documentation to prevent drift and out-of-date guides. |
 | **[`llm-observability`](../../skills/llm-engineering/llm-observability/SKILL.md)** | Tracks documentation coverage metrics and readability scores across repository packages. |
 

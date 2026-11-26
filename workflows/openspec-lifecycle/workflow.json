@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "id": "openspec-lifecycle-workflow",
+  "name": "OpenSpec Spec-Driven Development Lifecycle",
+  "description": "End-to-end Spec-Driven Development pipeline: Graphify-grounded exploration, OpenSpec proposal & delta spec authoring, micro-slice implementation, quality/security verification gate, and memory-backed archival.",
+  "version": "1.0.0",
+  "estimated_duration_minutes": 25,
+  "metadata": {
+    "tags": ["openspec", "sdd", "planning", "verification", "architecture"]
+  },
+  "steps": [
+    {
+      "step_id": "step_1_explore_context",
+      "agent": "research-analyst",
+      "action": "EXPLORE_CODEBASE_AND_SPECS",
+      "depends_on": [],
+      "inputs": {
+        "goal": "{{global_inputs.feature_request}}"
+      },
+      "acceptance_criteria": [
+        "Queries graphify knowledge graph or codebase structure",
+        "Identifies existing specs and architectural constraints"
+      ]
+    },
+    {
+      "step_id": "step_2_propose_artifacts",
+      "agent": "lead-orchestrator",
+      "action": "GENERATE_OPENSPEC_PROPOSAL_AND_TASKS",
+      "depends_on": ["step_1_explore_context"],
+      "inputs": {
+        "discovery": "{{steps.step_1_explore_context.output}}"
+      },
+      "acceptance_criteria": [
+        "Produces proposal, delta specs, design, and tasks artifacts",
+        "Passes strict OpenSpec schema validation"
+      ]
+    },
+    {
+      "step_id": "step_3_apply_slices",
+      "agent": "fullstack-engineer",
+      "action": "IMPLEMENT_OPENSPEC_TASKS",
+      "depends_on": ["step_2_propose_artifacts"],
+      "inputs": {
+        "tasks_plan": "{{steps.step_2_propose_artifacts.output}}"
+      },
+      "acceptance_criteria": [
+        "Executes vertical tasks within 150-line slice budget",
+        "Marks tasks complete only with verified test output"
+      ]
+    },
+    {
+      "step_id": "step_4_verify_quality",
+      "agent": "code-quality-auditor",
+      "action": "VERIFY_SPEC_COMPLETENESS_AND_CODE_QUALITY",
+      "depends_on": ["step_3_apply_slices"],
+      "inputs": {
+        "implementation": "{{steps.step_3_apply_slices.output}}"
+      },
+      "acceptance_criteria": [
+        "Verifies all requirements and scenarios implemented",
+        "Confirms clean static checks and zero critical findings"
+      ]
+    },
+    {
+      "step_id": "step_5_verify_security",
+      "agent": "security-red-teamer",
+      "action": "AUDIT_SECURITY_BOUNDARIES",
+      "depends_on": ["step_3_apply_slices"],
+      "inputs": {
+        "implementation": "{{steps.step_3_apply_slices.output}}"
+      },
+      "acceptance_criteria": [
+        "Zero committed secrets or injection hazards",
+        "Clean security audit report produced"
+      ]
+    },
+    {
+      "step_id": "step_6_sync_and_archive",
+      "agent": "technical-writer-scribe",
+      "action": "SYNC_SPECS_AND_ARCHIVE_CHANGE",
+      "depends_on": ["step_4_verify_quality", "step_5_verify_security"],
+      "inputs": {
+        "quality_verdict": "{{steps.step_4_verify_quality.output}}",
+        "security_verdict": "{{steps.step_5_verify_security.output}}"
+      },
+      "acceptance_criteria": [
+        "Merges delta specs into main specs cleanly",
+        "Archives change and records architectural facts in memory"
+      ]
+    }
+  ]
+}

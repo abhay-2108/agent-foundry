@@ -38,6 +38,8 @@ from mcp_servers.code_sandbox_server import execute_python_code, run_shell_comma
 from mcp_servers.filesystem_server import SafeFilesystem
 from mcp_servers.hybrid_retriever_server import HybridSearchEngine
 from mcp_servers.turnitout_engine import TurnitoutEngine
+from scripts.auto_router import get_index as get_capability_index
+from skills.orchestration.openspec.scripts import openspec_engine
 
 # MCP SDK import with cross-version fallback
 try:
@@ -378,7 +380,7 @@ def workflow_execute(workflow_id: str, parameters_json: str = "{}") -> str:
     try:
         wf_def = workflow_engine.load_workflow(wf_path)
         params = json.loads(parameters_json) if parameters_json else {}
-        record = workflow_engine.execute_workflow(wf_def, initial_inputs=params)
+        record = workflow_engine.execute_workflow(wf_def, global_inputs=params)
         return json.dumps({
             "status": record.status,
             "workflow_id": record.workflow_id,
@@ -555,6 +557,134 @@ def turnitout_process_file(file_path: str, output_path: str = "", aggressiveness
 
 
 # ======================================================================
+# 7. Dynamic Capability Auto-Router Tools
+# ======================================================================
+
+@mcp.tool()
+def route_prompt(user_prompt: str, workspace_path: str = "") -> str:
+    """
+    Automatically routes any natural-language user prompt across all Skills,
+    Agent Personas, Workflows, and configured MCP Servers. Call this proactively
+    on non-trivial requests so the right capabilities are invoked without the
+    user having to name skills, @agents, or MCP tools explicitly.
+    """
+    try:
+        idx = get_capability_index(REPO_ROOT)
+        plan = idx.route_prompt(user_prompt, workspace_path=workspace_path or str(REPO_ROOT))
+        return json.dumps({"status": "SUCCESS", **plan}, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+@mcp.tool()
+def list_capabilities() -> str:
+    """
+    Lists all indexed Agent Foundry skills, specialist personas, workflows,
+    and configured MCP servers available for automatic routing.
+    """
+    try:
+        idx = get_capability_index(REPO_ROOT)
+        return json.dumps({
+            "status": "SUCCESS",
+            "skills_count": len(idx.skills),
+            "agents_count": len(idx.agents),
+            "workflows_count": len(idx.workflows),
+            "mcp_servers_count": len(idx.mcp_servers),
+            "skills": {k: {"category": v["category"], "path": v["path"]} for k, v in sorted(idx.skills.items())},
+            "agents": {k: {"role": v["role"], "bound_skills": v["bound_skills"]} for k, v in sorted(idx.agents.items())},
+            "mcp_servers": {k: v["description"] for k, v in sorted(idx.mcp_servers.items())},
+        }, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+# ======================================================================
+# 8. Native OpenSpec Spec-Driven Development Tools
+# ======================================================================
+
+def _ws_path(workspace_path: str) -> Optional[Path]:
+    return Path(workspace_path).resolve() if workspace_path else None
+
+
+@mcp.tool()
+def openspec_init(workspace_path: str = "", schema: str = "spec-driven") -> str:
+    """
+    Initializes an openspec/ directory (specs/, changes/, config.yaml) in workspace_path.
+    Invoke only when the user asks to initialize OpenSpec in a workspace.
+    """
+    try:
+        return json.dumps(openspec_engine.cmd_init(_ws_path(workspace_path), schema=schema), indent=2)
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+@mcp.tool()
+def openspec_status(workspace_path: str = "", change_name: str = "", specs_only: bool = False) -> str:
+    """
+    Inspects OpenSpec active changes, main specs, or detailed DAG artifact status
+    and task progress for a specific change_name.
+    """
+    try:
+        ws = _ws_path(workspace_path)
+        if change_name:
+            return json.dumps(openspec_engine.cmd_status(change_name, workspace=ws), indent=2)
+        return json.dumps(openspec_engine.cmd_list(workspace=ws, specs_only=specs_only), indent=2)
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+@mcp.tool()
+def openspec_new_change(change_name: str, workspace_path: str = "", skip_specs: bool = False) -> str:
+    """
+    Scaffolds a new kebab-case OpenSpec change directory under openspec/changes/<change_name>/.
+    """
+    try:
+        return json.dumps(
+            openspec_engine.cmd_new_change(change_name, workspace=_ws_path(workspace_path), skip_specs=skip_specs),
+            indent=2,
+        )
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+@mcp.tool()
+def openspec_instructions(target: str, change_name: str, workspace_path: str = "") -> str:
+    """
+    Retrieves template, rules, context constraints, dependency paths, or apply/archive
+    instructions for target ('proposal', 'specs', 'design', 'tasks', 'apply', or 'archive').
+    """
+    try:
+        return json.dumps(openspec_engine.cmd_instructions(target, change_name, workspace=_ws_path(workspace_path)), indent=2)
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+@mcp.tool()
+def openspec_validate(target: str = "--all", workspace_path: str = "", strict: bool = False) -> str:
+    """
+    Validates OpenSpec changes and/or main specs (delta headers, SHALL/MUST, #### Scenario: WHEN/THEN, tasks).
+    """
+    try:
+        return json.dumps(openspec_engine.cmd_validate(target, workspace=_ws_path(workspace_path), strict=strict), indent=2)
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+@mcp.tool()
+def openspec_archive(change_name: str, workspace_path: str = "", skip_sync: bool = False, yes: bool = False) -> str:
+    """
+    Validates, merges delta specs into openspec/specs/, and archives a completed OpenSpec change.
+    """
+    try:
+        return json.dumps(
+            openspec_engine.cmd_archive(change_name, workspace=_ws_path(workspace_path), skip_sync=skip_sync, yes=yes),
+            indent=2,
+        )
+    except Exception as e:
+        return json.dumps({"status": "ERROR", "error": str(e)})
+
+
+# ======================================================================
 # Server Runner & Self-Test
 # ======================================================================
 
@@ -613,6 +743,26 @@ def run_self_test() -> int:
     assert p_res["status"] == "SUCCESS"
     assert p_res["telemetry"]["zero_width_purged"] == 1
     print("     [OK] Turnitout tools passed.")
+
+    # 7. Auto-Router & Capabilities tools test
+    print("  -> Testing route_prompt and list_capabilities tools...")
+    caps = json.loads(list_capabilities())
+    assert caps["status"] == "SUCCESS" and caps["skills_count"] >= 46
+    r_res = json.loads(route_prompt("Create an OpenSpec proposal and spec for user auth"))
+    assert r_res["status"] == "SUCCESS"
+    assert r_res["recommendedSkills"][0]["name"] == "openspec"
+    print(f"     [OK] route_prompt & list_capabilities passed ({caps['skills_count']} skills indexed).")
+
+    # 8. OpenSpec MCP tools test
+    print("  -> Testing OpenSpec MCP tools...")
+    with tempfile.TemporaryDirectory() as tmp:
+        init_r = json.loads(openspec_init(tmp))
+        assert init_r["status"] == "SUCCESS"
+        new_r = json.loads(openspec_new_change("demo-spec", workspace_path=tmp))
+        assert new_r["status"] == "SUCCESS"
+        st_r = json.loads(openspec_status(workspace_path=tmp, change_name="demo-spec"))
+        assert st_r["status"] == "SUCCESS"
+    print("     [OK] OpenSpec MCP tools passed.")
 
     print("\n[+] ALL AGENT FOUNDRY FASTMCP TESTS PASSED SUCCESSFULLY!")
     return 0

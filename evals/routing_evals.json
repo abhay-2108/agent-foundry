@@ -2,7 +2,8 @@
   {
     "id": "eval-01",
     "input": "We have an open-ended idea for an AI developer platform, but need to explore architectural trade-offs and alternatives first.",
-    "expected_skill": "brainstorming"
+    "expected_skill": "brainstorming",
+    "expected_agent": "lead-orchestrator"
   },
   {
     "id": "eval-02",
@@ -12,27 +13,32 @@
   {
     "id": "eval-03",
     "input": "Plan this multi-step backend refactoring with explicit rollback checkpoints and a mandatory STOP-after-spec gate.",
-    "expected_skill": "plan-and-execute"
+    "expected_skill": "plan-and-execute",
+    "expected_agent": "lead-orchestrator"
   },
   {
     "id": "eval-04",
     "input": "Draft an Amazon-style 6-page narrative memo for the VP of Engineering justifying our vector database migration.",
-    "expected_skill": "executive-memo-architect"
+    "expected_skill": "executive-memo-architect",
+    "expected_agent": "technical-writer-scribe"
   },
   {
     "id": "eval-05",
     "input": "Extract clear decisions, assigned action items, and ADR rationale from this messy design meeting transcript.",
-    "expected_skill": "knowledge-capture"
+    "expected_skill": "knowledge-capture",
+    "expected_agent": "technical-writer-scribe"
   },
   {
     "id": "eval-06",
     "input": "Design a resilient REST API endpoint with connection pooling, idempotency keys, and structured error envelopes.",
-    "expected_skill": "backend-architecture"
+    "expected_skill": "backend-architecture",
+    "expected_agent": "fullstack-engineer"
   },
   {
     "id": "eval-07",
     "input": "Build a modern, glassmorphic dashboard UI with vibrant HSL colors, dark mode, and smooth micro-animations.",
-    "expected_skill": "frontend-design"
+    "expected_skill": "frontend-design",
+    "expected_agent": "fullstack-engineer"
   },
   {
     "id": "eval-08",
@@ -42,47 +48,56 @@
   {
     "id": "eval-09",
     "input": "Write a minimal reproduction test for this intermittent redis connection pool timeout and verify it asserts RED before fixing.",
-    "expected_skill": "bug-hunter"
+    "expected_skill": "bug-hunter",
+    "expected_agent": "code-quality-auditor"
   },
   {
     "id": "eval-10",
     "input": "Perform a senior staff code review on this git diff across correctness, readability, architecture, security, and performance.",
-    "expected_skill": "code-reviewer"
+    "expected_skill": "code-reviewer",
+    "expected_agent": "code-quality-auditor"
   },
   {
     "id": "eval-11",
     "input": "Scan this repository for OWASP Top 10 vulnerabilities, command injection risks, and committed credentials or API keys.",
-    "expected_skill": "security-vulnerability-scanner"
+    "expected_skill": "security-vulnerability-scanner",
+    "expected_agent": "security-red-teamer"
   },
   {
     "id": "eval-12",
     "input": "Red-team this LLM system prompt against indirect injection attacks embedded in scraped HTML and uploaded PDF documents.",
-    "expected_skill": "prompt-injection-red-teamer"
+    "expected_skill": "prompt-injection-red-teamer",
+    "expected_agent": "security-red-teamer"
   },
   {
     "id": "eval-13",
     "input": "Configure runtime AI safety guardrails for PII redaction, topic boundaries, and toxic output filtering.",
-    "expected_skill": "guardrails-enforcer"
+    "expected_skill": "guardrails-enforcer",
+    "expected_agent": "security-red-teamer"
   },
   {
     "id": "eval-14",
     "input": "Profile this messy customer CSV dataset, audit missing values, detect distribution outliers, and produce a data quality report.",
-    "expected_skill": "eda-and-data-cleaning"
+    "expected_skill": "eda-and-data-cleaning",
+    "expected_agent": "data-scientist"
   },
   {
     "id": "eval-15",
     "input": "Build a leakage-safe feature engineering pipeline with cyclical datetime encoding and Empirical Bayes target encoding.",
-    "expected_skill": "feature-engineering-pipeline"
+    "expected_skill": "feature-engineering-pipeline",
+    "expected_agent": "data-scientist"
   },
   {
     "id": "eval-16",
     "input": "Analyze this A/B test experiment data with Mann-Whitney U test, check normality assumptions, and compute Cliff's delta.",
-    "expected_skill": "statistical-hypothesis-tester"
+    "expected_skill": "statistical-hypothesis-tester",
+    "expected_agent": "data-scientist"
   },
   {
     "id": "eval-17",
     "input": "Explain predictions of this gradient boosted tree model using SHAP TreeExplainer, waterfall plots, and demographic parity.",
-    "expected_skill": "model-explainability-shap"
+    "expected_skill": "model-explainability-shap",
+    "expected_agent": "data-scientist"
   },
   {
     "id": "eval-18",
@@ -102,7 +117,8 @@
   {
     "id": "eval-21",
     "input": "Build a FastMCP server in Python with Pydantic schemas, safe subprocess sandboxing, and timeout handling.",
-    "expected_skill": "mcp-tool-integrator"
+    "expected_skill": "mcp-tool-integrator",
+    "expected_agent": "fullstack-engineer"
   },
   {
     "id": "eval-22",
@@ -112,16 +128,78 @@
   {
     "id": "eval-23",
     "input": "Set up OpenTelemetry distributed tracing across LLM calls, tracking TTFT, token usage, and latency percentiles.",
-    "expected_skill": "llm-observability"
+    "expected_skill": "llm-observability",
+    "expected_agent": "finops-token-router"
   },
   {
     "id": "eval-24",
     "input": "Author a multi-stage, rootless, Alpine-based Dockerfile with layer caching optimizations.",
-    "expected_skill": "docker-container-architect"
+    "expected_skill": "docker-container-architect",
+    "expected_agent": "sre-devops-guardian"
   },
   {
     "id": "eval-25",
     "input": "Humanize and de-slop this robotic, AI-sounding draft to remove AI writing patterns and restore human voice.",
-    "expected_skill": "unslop"
+    "expected_skill": "unslop",
+    "expected_agent": "technical-writer-scribe"
+  },
+  {
+    "id": "eval-26",
+    "input": "Create an OpenSpec proposal, delta spec, and task list before writing any code, then archive the change when verified.",
+    "expected_skill": "openspec",
+    "expected_agent": "lead-orchestrator",
+    "expected_mcp": "agent-foundry"
+  },
+  {
+    "id": "eval-27",
+    "input": "Build a PowerPoint slide deck presentation summarizing our Q4 roadmap.",
+    "expected_skill": "pptx",
+    "expected_agent": "technical-writer-scribe"
+  },
+  {
+    "id": "eval-28",
+    "input": "Edit this Word document with tracked changes and formatting preservation (.docx).",
+    "expected_skill": "docx",
+    "expected_agent": "technical-writer-scribe"
+  },
+  {
+    "id": "eval-29",
+    "input": "Extract tables and fill fillable form fields inside this PDF document.",
+    "expected_skill": "pdf",
+    "expected_agent": "technical-writer-scribe"
+  },
+  {
+    "id": "eval-30",
+    "input": "Build a financial spreadsheet workbook (.xlsx) and recalculate Excel formulas.",
+    "expected_skill": "xlsx",
+    "expected_agent": "technical-writer-scribe"
+  },
+  {
+    "id": "eval-31",
+    "input": "Council this decision: I'm torn between Postgres pgvector and Qdrant for multi-tenant search.",
+    "expected_skill": "llm-council",
+    "expected_agent": "lead-orchestrator"
+  },
+  {
+    "id": "eval-32",
+    "input": "Use graphify to inspect the codebase architecture, god nodes, and file relationships.",
+    "expected_skill": "graphify",
+    "expected_agent": "research-analyst"
+  },
+  {
+    "id": "eval-33",
+    "input": "Build a Corrective RAG pipeline combining BM25 hybrid search and cross-encoder reranking.",
+    "expected_skill": "agentic-rag-engineer",
+    "expected_agent": "research-analyst"
+  },
+  {
+    "id": "eval-34",
+    "input": "Deploy Firestore security rules and cloud functions to my Firebase project.",
+    "expected_mcp": "firebase-mcp-server"
+  },
+  {
+    "id": "eval-35",
+    "input": "Generate a Stitch UI screen mockup and design system for our onboarding flow.",
+    "expected_mcp": "StitchMCP"
   }
 ]
